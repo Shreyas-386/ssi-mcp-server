@@ -19,12 +19,31 @@ ENDPOINT_STOCK_PRICE = "/daily-graphs-stockprice"
 TOOL_GET_DAILY_GRAPHS = "get_daily_graphs"
 TOOL_GET_DAILY_GRAPHS_60_90_DAYS = "get_daily_graphs_60_90_days"
 TOOL_GET_STOCK_PRICE = "get_stock_price"
+TOOL_LIST_AVAILABLE_TICKERS = "list_available_tickers"
 
 # --- Validation rules -----------------------------------------------------------
 # Tickers: 1-10 chars, uppercase letters/digits, optional single "." or "-"
 # class share suffix (e.g. BRK.B, RDS-A). Kept permissive but bounded.
 TICKER_MAX_LENGTH = 10
 TICKER_PATTERN = r"^[A-Z]{1,10}([.\-][A-Z]{1,3})?$"
+
+# Upper bound on the optional `tickers` filter list. Omitting the list returns
+# every stock, so a larger list is never needed.
+MAX_TICKERS_PER_REQUEST = 50
+
+# Shared guidance appended to every data tool's description. AI assistants
+# pick tool arguments from these descriptions, so this text is what steers
+# them to send a ticker list for sector/theme questions instead of pulling
+# every stock.
+TICKERS_USAGE_HINT = (
+    "Pass `tickers` with only the stocks the user asked about -- the response is "
+    "then limited to those stocks. For a sector or theme question (e.g. "
+    "semiconductors, EVs, healthcare, banks), first call list_available_tickers, "
+    "choose the covered tickers that belong to that group, and pass them as "
+    "`tickers`. Omit `tickers` only when the user wants the whole market; the "
+    "unfiltered response is large (~110 stocks). Unknown tickers are reported in "
+    "`tickers_not_found`."
+)
 
 # Dates: ISO-8601 calendar date, e.g. 2026-07-22
 DATE_FORMAT = "%Y-%m-%d"

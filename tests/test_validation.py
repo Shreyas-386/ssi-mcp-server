@@ -9,7 +9,7 @@ from app.validators.request_validator import (
     validate_historical_graphs_request,
     validate_stock_price_request,
 )
-from app.validators.ticker_validator import validate_ticker
+from app.validators.ticker_validator import validate_ticker, validate_tickers
 
 
 class TestTickerValidator:
@@ -26,6 +26,30 @@ class TestTickerValidator:
     def test_rejects_invalid_tickers(self, bad_ticker):
         with pytest.raises(ValidationError):
             validate_ticker(bad_ticker)
+
+
+class TestTickersValidator:
+    @pytest.mark.parametrize("empty", [None, [], [""], "", "  "])
+    def test_no_tickers_means_no_filter(self, empty):
+        assert validate_tickers(empty) is None
+
+    def test_normalizes_and_dedupes_in_order(self):
+        assert validate_tickers(["nvda", " AMD ", "NVDA"]) == ("NVDA", "AMD")
+
+    def test_accepts_comma_separated_string(self):
+        assert validate_tickers("aapl, msft") == ("AAPL", "MSFT")
+
+    def test_rejects_invalid_symbol_in_list(self):
+        with pytest.raises(ValidationError):
+            validate_tickers(["AAPL", "not a ticker"])
+
+    def test_rejects_non_list(self):
+        with pytest.raises(ValidationError):
+            validate_tickers(42)
+
+    def test_rejects_too_many(self):
+        with pytest.raises(ValidationError):
+            validate_tickers([f"T{chr(65 + i // 26)}{chr(65 + i % 26)}" for i in range(51)])
 
 
 class TestDateValidator:
@@ -60,24 +84,24 @@ class TestDateValidator:
 
 class TestRequestValidators:
     def test_daily_graphs_request(self):
-        req = validate_daily_graphs_request(ticker="aapl", date="2026-07-22")
-        assert req.ticker == "AAPL"
+        req = validate_daily_graphs_request(tickers=["aapl"], date="2026-07-22")
+        assert req.tickers == ("AAPL",)
         assert req.date == date(2026, 7, 22)
 
     @pytest.mark.parametrize("period", [60, 90])
     def test_historical_graphs_request_valid_periods(self, period):
-        req = validate_historical_graphs_request(ticker="aapl", period=period)
+        req = validate_historical_graphs_request(tickers=["aapl"], period=period)
         assert req.period == period
 
     @pytest.mark.parametrize("period", [30, 100, "60", None, True])
     def test_historical_graphs_request_rejects_invalid_periods(self, period):
         with pytest.raises(ValidationError):
-            validate_historical_graphs_request(ticker="aapl", period=period)
+            validate_historical_graphs_request(tickers=["aapl"], period=period)
 
     def test_stock_price_request(self):
         req = validate_stock_price_request(
-            ticker="aapl", start_date="2026-01-01", end_date="2026-01-31"
+            tickers=None, start_date="2026-01-01", end_date="2026-01-31"
         )
-        assert req.ticker == "AAPL"
+        assert req.tickers is None
         assert req.start_date == date(2026, 1, 1)
         assert req.end_date == date(2026, 1, 31)

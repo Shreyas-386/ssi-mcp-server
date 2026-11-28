@@ -12,9 +12,25 @@ continues to live in the SSi platform.
 
 | MCP Tool | Existing REST Endpoint | Purpose |
 | --- | --- | --- |
-| `get_daily_graphs` | `GET /daily-graphs` | Daily sentiment/buzz data for one ticker + date. |
-| `get_daily_graphs_60_90_days` | `GET /daily-graphs-60-90-days` | 60- or 90-day historical sentiment for one ticker. |
-| `get_stock_price` | `GET /daily-graphs-stockprice` | Historical stock price for one ticker over a date range. |
+| `get_daily_graphs` | `GET /daily-graphs` | Daily sentiment/buzz data and alerts. Args: `date`, optional `tickers`. |
+| `get_daily_graphs_60_90_days` | `GET /daily-graphs-60-90-days` | 60- or 90-day historical sentiment. Args: `period`, optional `tickers`. |
+| `get_stock_price` | `GET /daily-graphs-stockprice` | Historical daily OHLCV prices. Args: `start_date`, `end_date`, optional `tickers`. |
+| `list_available_tickers` | both of the above | The tickers SSi covers (`sentiment_tickers`, `price_tickers`), so assistants can map sector questions to tickers. |
+
+### Ticker filtering
+
+The SSi REST APIs return every tracked stock (~110) on every call and ignore
+their `ticker` parameter. The MCP server therefore filters the response
+itself (`app/services/ticker_filter.py`):
+
+- **`tickers` given** (e.g. `["NVDA", "AMD"]`): only those stocks are kept in
+  every section, including alerts. The response adds `tickers_requested`, and
+  `tickers_not_found` + `available_tickers` when a symbol isn't covered.
+  Values are never changed.
+- **`tickers` omitted**: the downstream response is returned unchanged.
+
+The `/chatgpt` bridge accepts `tickers` as a list or comma-separated string,
+and still accepts the older single `ticker` argument.
 
 ## Project layout
 

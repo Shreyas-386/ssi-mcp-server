@@ -15,7 +15,7 @@ from starlette.responses import JSONResponse
 
 from app.config.settings import get_settings
 from app.services.api_client import SSIApiClient
-from app.tools import daily_graphs, historical_graphs, stock_price
+from app.tools import available_tickers, daily_graphs, historical_graphs, stock_price
 from app.validators.request_validator import (
     validate_daily_graphs_request,
     validate_historical_graphs_request,
@@ -60,6 +60,7 @@ def create_server(api_client: SSIApiClient | None = None) -> tuple[FastMCP, SSIA
     daily_graphs.register(mcp, client)
     historical_graphs.register(mcp, client)
     stock_price.register(mcp, client)
+    available_tickers.register(mcp, client)
 
     @mcp.custom_route("/health", methods=["GET"])
     async def health(_: Request) -> JSONResponse:
@@ -87,21 +88,30 @@ def create_server(api_client: SSIApiClient | None = None) -> tuple[FastMCP, SSIA
             params = body.get("params", {})
             name = params.get("name")
             args = params.get("arguments", {})
+            # `tickers` (list or comma-separated string) is the current
+            # argument; a single `ticker` is still accepted so existing
+            # ChatGPT Action schemas keep working. Neither = every stock.
+            tickers = args.get("tickers")
+            if tickers is None:
+                tickers = args.get("ticker")
 
             if name == "get_daily_graphs":
-                req = validate_daily_graphs_request(ticker=args.get("ticker"), date=args.get("date"))
-                data = await client.get_daily_graphs(req.ticker, req.date)
-                resp = parse_daily_graphs_response(data)
+                req = validate_daily_graphs_request(tickers=tickers, date=args.get("date"))
+                data = await client.get_daily_graphs(req.tickers, req.date)
+                resp = parse_daily_graphs_response(data, req.tickers)
                 return JSONResponse(resp.model_dump())
             elif name == "get_daily_graphs_60_90_days":
-                req = validate_historical_graphs_request(ticker=args.get("ticker"), period=args.get("period"))
-                data = await client.get_daily_graphs_60_90_days(req.ticker, req.period)
-                resp = parse_historical_graphs_response(data)
+                req = validate_historical_graphs_request(tickers=tickers, period=args.get("period"))
+                data = await client.get_daily_graphs_60_90_days(req.tickers, req.period)
+                resp = parse_historical_graphs_response(data, req.tickers)
                 return JSONResponse(resp.model_dump())
             elif name == "get_stock_price":
-                req = validate_stock_price_request(ticker=args.get("ticker"), start_date=args.get("start_date"), end_date=args.get("end_date"))
-                data = await client.get_stock_price(req.ticker, req.start_date, req.end_date)
-                resp = parse_stock_price_response(data)
+                req = validate_stock_price_request(tickers=tickers, start_date=args.get("start_date"), end_date=args.get("end_date"))
+                data = await client.get_stock_price(req.tickers, req.start_date, req.end_date)
+                resp = parse_stock_price_response(data, req.tickers)
+                return JSONResponse(resp.model_dump())
+            elif name == "list_available_tickers":
+                resp = await available_tickers.fetch_available_tickers(client)
                 return JSONResponse(resp.model_dump())
             else:
                 return JSONResponse(
@@ -141,6 +151,7 @@ def create_server(api_client: SSIApiClient | None = None) -> tuple[FastMCP, SSIA
             "get_daily_graphs",
             "get_daily_graphs_60_90_days",
             "get_stock_price",
+            "list_available_tickers",
         ],
     )
 

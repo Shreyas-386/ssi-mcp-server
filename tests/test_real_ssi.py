@@ -15,7 +15,7 @@ async def main():
         print()
 
         result = await client.get_daily_graphs(
-            "RELIANCE",
+            ("RELIANCE",),
             date(2026, 8, 11),
         )
 

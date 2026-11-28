@@ -17,19 +17,21 @@ from app.models.requests import (
 )
 from app.utils.exceptions import ValidationError
 from app.validators.date_validator import validate_date, validate_date_range
-from app.validators.ticker_validator import validate_ticker
+from app.validators.ticker_validator import validate_tickers
 
 
-def validate_daily_graphs_request(ticker: str, date: str) -> DailyGraphsRequest:
-    normalized_ticker = validate_ticker(ticker)
+def validate_daily_graphs_request(
+    tickers: list[str] | str | None, date: str
+) -> DailyGraphsRequest:
+    normalized_tickers = validate_tickers(tickers)
     normalized_date = validate_date(date, field_name="date")
-    return DailyGraphsRequest(ticker=normalized_ticker, date=normalized_date)
+    return DailyGraphsRequest(tickers=normalized_tickers, date=normalized_date)
 
 
 def validate_historical_graphs_request(
-    ticker: str, period: int
+    tickers: list[str] | str | None, period: int
 ) -> HistoricalGraphsRequest:
-    normalized_ticker = validate_ticker(ticker)
+    normalized_tickers = validate_tickers(tickers)
 
     if period is None or not isinstance(period, int) or isinstance(period, bool):
         raise ValidationError(
@@ -44,12 +46,12 @@ def validate_historical_graphs_request(
             details={"period": period},
         )
 
-    return HistoricalGraphsRequest(ticker=normalized_ticker, period=period)
+    return HistoricalGraphsRequest(tickers=normalized_tickers, period=period)
 
 
 def validate_stock_price_request(
-    ticker: str, start_date: str, end_date: str
+    tickers: list[str] | str | None, start_date: str, end_date: str
 ) -> StockPriceRequest:
-    normalized_ticker = validate_ticker(ticker)
+    normalized_tickers = validate_tickers(tickers)
     start, end = validate_date_range(start_date, end_date)
-    return StockPriceRequest(ticker=normalized_ticker, start_date=start, end_date=end)
+    return StockPriceRequest(tickers=normalized_tickers, start_date=start, end_date=end)

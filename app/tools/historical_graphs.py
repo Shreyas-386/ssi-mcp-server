@@ -9,9 +9,15 @@ sentiment data").
 # NOTE: deliberately no `from __future__ import annotations` here -- see the
 # comment in app/tools/daily_graphs.py for why.
 
+from typing import Optional
+
 from mcp.server.fastmcp import FastMCP
 
-from app.config.constants import TOOL_GET_DAILY_GRAPHS_60_90_DAYS, VALID_HISTORICAL_PERIODS
+from app.config.constants import (
+    TICKERS_USAGE_HINT,
+    TOOL_GET_DAILY_GRAPHS_60_90_DAYS,
+    VALID_HISTORICAL_PERIODS,
+)
 from app.middleware.error_handler import handle_tool_errors
 from app.models.responses import HistoricalGraphsResponse
 from app.services.api_client import SSIApiClient
@@ -23,19 +29,20 @@ def register(mcp: FastMCP, api_client: SSIApiClient) -> None:
     @mcp.tool(
         name=TOOL_GET_DAILY_GRAPHS_60_90_DAYS,
         description=(
-            "Retrieve 60-day or 90-day historical SSi sentiment data for a "
-            f"ticker. Valid periods: {list(VALID_HISTORICAL_PERIODS)}."
+            "Retrieve 60-day or 90-day historical SSi social buzz and sentiment "
+            f"data. Valid periods: {list(VALID_HISTORICAL_PERIODS)}. "
+            + TICKERS_USAGE_HINT
         ),
     )
     @handle_tool_errors(TOOL_GET_DAILY_GRAPHS_60_90_DAYS)
     async def get_daily_graphs_60_90_days(
-        ticker: str, period: int
+        period: int, tickers: Optional[list[str]] = None
     ) -> HistoricalGraphsResponse:
         """
         Args:
-            ticker: Stock ticker symbol, e.g. "AAPL".
             period: Lookback window in days -- 60 or 90.
+            tickers: Stock ticker symbols, e.g. ["AAPL", "NVDA"]. Omit for all stocks.
         """
-        request = validate_historical_graphs_request(ticker=ticker, period=period)
-        data = await api_client.get_daily_graphs_60_90_days(request.ticker, request.period)
-        return parse_historical_graphs_response(data)
+        request = validate_historical_graphs_request(tickers=tickers, period=period)
+        data = await api_client.get_daily_graphs_60_90_days(request.tickers, request.period)
+        return parse_historical_graphs_response(data, request.tickers)

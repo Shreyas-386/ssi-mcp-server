@@ -3,9 +3,8 @@ Response models.
 
 The HLD is explicit that "Field names below are illustrative; the
 authoritative schema will live in the Tool Definitions deliverable." Rather
-than lock this server to a schema that may drift, these models validate only
-the fields we know are stable (ticker, and for graphs endpoints, the date/
-period echoed back) and pass everything else the downstream API returns
+than lock this server to a schema that may drift, these models assume
+nothing about the downstream payload and pass everything the API returns
 straight through via `extra="allow"`. This keeps the MCP layer thin, per the
 HLD's "Key Architectural Decision": it must not reinterpret or recompute
 SSi's data.
@@ -19,30 +18,37 @@ from pydantic import BaseModel, ConfigDict
 
 
 class DownstreamResponseBase(BaseModel):
-    """Base for any payload passed through from a downstream SSi REST call."""
+    """Base for any payload passed through from a downstream SSi REST call.
+
+    No fields are declared: the live SSi API returns ``{"status", "data"}``
+    and everything is passed through via ``extra="allow"``. Declaring
+    optional fields here would add misleading ``null`` keys to every
+    response. When a `tickers` filter was applied, the payload also carries
+    ``tickers_requested`` and, if needed, ``tickers_not_found`` /
+    ``available_tickers`` (see app/services/ticker_filter.py).
+    """
 
     model_config = ConfigDict(extra="allow")
-
-    ticker: str | None = None
 
 
 class DailyGraphsResponse(DownstreamResponseBase):
     """Passthrough model for GET /daily-graphs responses."""
 
-    date: str | None = None
-
 
 class HistoricalGraphsResponse(DownstreamResponseBase):
     """Passthrough model for GET /daily-graphs-60-90-days responses."""
-
-    period: int | None = None
 
 
 class StockPriceResponse(DownstreamResponseBase):
     """Passthrough model for GET /daily-graphs-stockprice responses."""
 
-    start_date: str | None = None
-    end_date: str | None = None
+
+class AvailableTickersResponse(BaseModel):
+    """Stocks the SSi APIs currently cover, for the `list_available_tickers` tool."""
+
+    sentiment_tickers: list[str]
+    price_tickers: list[str]
+    last_pulled_date: str | None = None
 
 
 class ErrorResponse(BaseModel):

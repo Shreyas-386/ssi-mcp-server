@@ -62,20 +62,30 @@ class SSIApiClient:
 
     # --- Public API, one method per MCP tool -----------------------------------
 
-    async def get_daily_graphs(self, ticker: str, request_date: date) -> dict[str, Any]:
-        params = build_query_params({"ticker": ticker, "date": request_date.isoformat()})
+    # `tickers` is forwarded as the downstream `ticker` query parameter only
+    # when exactly one stock was requested. The SSi API currently ignores it
+    # and always returns every stock, so the real filtering happens in
+    # app/services/ticker_filter.py; sending a single ticker keeps the request
+    # correct if SSi starts honouring it, without inventing a list syntax.
+
+    async def get_daily_graphs(
+        self, tickers: tuple[str, ...] | None, request_date: date
+    ) -> dict[str, Any]:
+        params = build_query_params({"ticker": _single(tickers), "date": request_date.isoformat()})
         return await self._get(ENDPOINT_DAILY_GRAPHS, params)
 
-    async def get_daily_graphs_60_90_days(self, ticker: str, period: int) -> dict[str, Any]:
-        params = build_query_params({"ticker": ticker, "period": period})
+    async def get_daily_graphs_60_90_days(
+        self, tickers: tuple[str, ...] | None, period: int
+    ) -> dict[str, Any]:
+        params = build_query_params({"ticker": _single(tickers), "period": period})
         return await self._get(ENDPOINT_DAILY_GRAPHS_60_90_DAYS, params)
 
     async def get_stock_price(
-        self, ticker: str, start_date: date, end_date: date
+        self, tickers: tuple[str, ...] | None, start_date: date, end_date: date
     ) -> dict[str, Any]:
         params = build_query_params(
             {
-                "ticker": ticker,
+                "ticker": _single(tickers),
                 "start_date": start_date.isoformat(),
                 "end_date": end_date.isoformat(),
             }
@@ -152,6 +162,10 @@ class SSIApiClient:
             f"Downstream SSi API was unreachable after {attempts} attempt(s).",
             details={"path": path},
         ) from last_exc
+
+
+def _single(tickers: tuple[str, ...] | None) -> str | None:
+    return tickers[0] if tickers and len(tickers) == 1 else None
 
 
 def _safe_body(response: httpx.Response, limit: int = 500) -> str:
