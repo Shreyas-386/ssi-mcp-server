@@ -1,0 +1,31 @@
+# Render Blueprint: hosts the MCP server as a public HTTPS web service.
+# Render dashboard -> New -> Blueprint -> pick this repo and branch.
+# Python version comes from .python-version; Render injects PORT itself.
+services:
+  - type: web
+    name: ssi-mcp-server
+    runtime: python
+    branch: mcp-ngrok-deployable
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: python run.py
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: TRANSPORT
+        value: streamable-http
+      - key: HOST
+        value: 0.0.0.0
+      - key: ENVIRONMENT
+        value: production
+      - key: LOG_LEVEL
+        value: INFO
+      - key: SSI_API_BASE_URL
+        value: https://dailygraphs.finsoftai.com
+      # Same as the ngrok test setup: claude.ai / ChatGPT custom connectors
+      # cannot send a static bearer token, so client auth is off. Set to
+      # "true" and fill MCP_AUTH_TOKEN for token-only clients.
+      - key: REQUIRE_CLIENT_AUTH
+        value: "false"
+      - key: MCP_AUTH_TOKEN
+        sync: false

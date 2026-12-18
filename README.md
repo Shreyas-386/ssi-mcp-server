@@ -179,6 +179,18 @@ On startup, `app/config/startup.py` validates required secrets and exits
 with a non-zero status if configuration is invalid (so orchestrators can
 surface misconfiguration early).
 
+### Render (shared, always-on test endpoint)
+
+`render.yaml` is a Render Blueprint for this branch: in the Render dashboard
+choose **New → Blueprint**, select this repository, and apply. Render builds
+with `pip install -r requirements.txt`, starts `python run.py`, injects
+`PORT`, and checks `/health`. Connectors then use
+`https://<service>.onrender.com/mcp` (no auth, as with ngrok).
+
+The free plan sleeps after ~15 minutes without traffic; the first request
+afterwards waits ~30–60 s while it wakes, which some connectors treat as a
+failure. Use a paid instance type if it must answer instantly.
+
 ### ngrok (quick public test endpoint)
 
 Expose a locally running server over HTTPS without any cloud setup. The URL
