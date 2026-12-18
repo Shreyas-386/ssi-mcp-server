@@ -179,6 +179,32 @@ On startup, `app/config/startup.py` validates required secrets and exits
 with a non-zero status if configuration is invalid (so orchestrators can
 surface misconfiguration early).
 
+### ngrok (quick public test endpoint)
+
+Expose a locally running server over HTTPS without any cloud setup. The URL
+is only live while this machine, the server and ngrok are running.
+
+```bash
+# 1. Configure .env (copy from .env.example): TRANSPORT=streamable-http, PORT=8080.
+#    Set REQUIRE_CLIENT_AUTH=true + MCP_AUTH_TOKEN for clients that can send a
+#    bearer token; claude.ai / ChatGPT custom connectors need it false (no auth).
+python run.py
+
+# 2. In another terminal (needs a one-time `ngrok config add-authtoken ...`):
+ngrok http 8080
+```
+
+Use the `https://<name>.ngrok-free.dev` URL that ngrok prints:
+
+| Client | Setting |
+| --- | --- |
+| Claude custom connector | URL `https://<name>.ngrok-free.dev/mcp`, no auth |
+| ChatGPT developer-mode connector / plugin | URL `https://<name>.ngrok-free.dev/mcp`, no auth |
+| ChatGPT Custom GPT Action | Schema `docs/chatgpt-action-openapi.yaml` (update `servers.url`) |
+
+ngrok's inspector at `http://localhost:4040` shows every request body, i.e.
+exactly which tool and `tickers` an assistant sent.
+
 ### CI
 
 GitHub Actions (`.github/workflows/ci.yml`) runs `pytest` on Python 3.12 and

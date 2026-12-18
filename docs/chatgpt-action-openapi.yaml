@@ -1,0 +1,74 @@
+openapi: 3.1.0
+info:
+  title: SSi Social Sentiment Insights
+  version: 1.1.0
+  description: >
+    SSi social buzz, sentiment and price data for ~110 US stocks.
+    Always pass `tickers` with only the stocks the user asked about. For a
+    sector or theme question (semiconductors, EVs, healthcare, banks), first
+    call list_available_tickers, pick the covered tickers in that group, and
+    pass them as `tickers`. Omit `tickers` only for whole-market questions.
+servers:
+  # Replace with your own deployment or ngrok URL.
+  - url: https://pelican-stipulate-suffix.ngrok-free.dev
+paths:
+  /chatgpt:
+    post:
+      operationId: callSsiTool
+      summary: Call an SSi tool
+      description: >
+        name=get_daily_graphs (needs date) -> 1d/1w/2w/1m buzz, sentiment, changes, alerts.
+        name=get_daily_graphs_60_90_days (needs period 60 or 90) -> 2/3-month buzz and sentiment.
+        name=get_stock_price (needs start_date, end_date) -> daily OHLCV; fewer stocks covered.
+        name=list_available_tickers (no arguments) -> sentiment_tickers and price_tickers.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [method, params]
+              properties:
+                method:
+                  type: string
+                  enum: [tools/call]
+                params:
+                  type: object
+                  required: [name, arguments]
+                  properties:
+                    name:
+                      type: string
+                      enum:
+                        - get_daily_graphs
+                        - get_daily_graphs_60_90_days
+                        - get_stock_price
+                        - list_available_tickers
+                    arguments:
+                      type: object
+                      properties:
+                        tickers:
+                          type: array
+                          items:
+                            type: string
+                          description: Stock symbols, e.g. ["NVDA","AMD"]. Omit for all stocks.
+                        date:
+                          type: string
+                          description: YYYY-MM-DD, required for get_daily_graphs.
+                        period:
+                          type: integer
+                          enum: [60, 90]
+                          description: Required for get_daily_graphs_60_90_days.
+                        start_date:
+                          type: string
+                          description: YYYY-MM-DD, required for get_stock_price.
+                        end_date:
+                          type: string
+                          description: YYYY-MM-DD, required for get_stock_price.
+      responses:
+        "200":
+          description: Tool result as JSON.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
